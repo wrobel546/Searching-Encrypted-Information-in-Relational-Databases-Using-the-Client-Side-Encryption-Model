@@ -1,4 +1,5 @@
 import argparse
+import csv
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from .keys import (
     KeyConfigurationError,
     load_keys,
 )
+from .reporting import generate_report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -131,6 +133,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Nazwa scenariusza; opcję można podać wielokrotnie",
     )
 
+    report_parser = commands.add_parser(
+        "benchmark-report",
+        help="Wygeneruj zestawienie i wykresy z pomiarów wyszukiwania",
+    )
+    report_parser.add_argument("--input", type=Path, required=True, help="Plik CSV z pomiarami")
+    report_parser.add_argument("--output", type=Path, help="Nowy katalog raportu")
+
     args = parser.parse_args(argv)
 
     if args.command == "generate-datasets":
@@ -232,6 +241,16 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
         print(f"Zapisano metryki bazy: {result_path}")
+        return 0
+
+    if args.command == "benchmark-report":
+        try:
+            report_path = generate_report(args.input, args.output)
+        except (csv.Error, OSError, ValueError) as error:
+            print(f"Generowanie raportu nie powiodło się: {error}", file=sys.stderr)
+            return 1
+
+        print(f"Zapisano raport: {report_path}")
         return 0
 
     return 1

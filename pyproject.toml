@@ -15,6 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10"]
+reports = ["matplotlib>=3.10,<4"]
 
 [project.scripts]
 cse-benchmark = "cse_benchmark.cli:main"

@@ -177,3 +177,31 @@ wiersze, a porównanie nazwisk zachodzi dopiero w Pythonie. `EXPLAIN
 ANALYZE` rzeczywiście wykonuje SQL, ale jego czasy dotyczą pracy
 PostgreSQL; nie obejmują odszyfrowywania, transferu i budowania wyniku
 po stronie klienta. Pełny czas wyszukiwania pozostaje w benchmarku CSV.
+
+## Raport i wykresy z benchmarku
+
+W aktywnym środowisku `.venv` zainstaluj obsługę wykresów i wskaż zapisany
+plik CSV. PostgreSQL nie jest potrzebny podczas generowania raportu.
+
+```powershell
+python -m pip install -e ".[reports]"
+python -m cse_benchmark benchmark-report --input results/raw/search_benchmark_v1.csv
+```
+
+Obok CSV powinien znajdować się plik `*.metadata.json` z zakończonego
+benchmarku. Polecenie obsługuje również starszą parę `measurements.csv`
+i `metadata.json`. Każdy raport dotyczy jednej serii pomiarowej.
+Wyniki znajdziesz w `results/reports/<run_id>/`. Opcja `--output` pozwala
+wskazać inny, nowy katalog, np. przy ponownym generowaniu raportu.
+
+| Plik | Zawartość |
+| --- | --- |
+| `summary.csv` | Liczba powtórzeń, mediana, Q1, Q3, IQR (Q3 − Q1), minimum i maksimum w ms dla każdej kombinacji scenariusza, zapytania i strategii. |
+| `time_vs_records.svg` | Czas względem wielkości tabeli. Każdy panel pokazuje jeden rozkład, seed i kategorię zapytania. W kategorii „wiele” liczba zwróconych rekordów może rosnąć wraz z tabelą. |
+| `time_vs_results.svg` | Czas względem rzeczywistej liczby odpowiedzi. Wielkość tabeli jest stała w obrębie panelu. Oś X używa skali symetrycznej logarytmicznej, która uwzględnia zero. |
+
+Punkty oznaczają mediany, a pionowe odcinki pokazują zakres od Q1 do Q3.
+Kwartyle są interpolowane między pomiarami metodą `inclusive` z modułu
+`statistics`. Dla jednego powtórzenia Q1 i Q3 są równe jedynej obserwacji.
+Wykres zależności od wielkości tabeli najlepiej czytać na serii obejmującej
+kilka rozmiarów.

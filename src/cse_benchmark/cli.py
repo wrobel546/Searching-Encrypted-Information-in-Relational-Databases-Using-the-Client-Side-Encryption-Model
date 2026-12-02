@@ -10,6 +10,7 @@ from .benchmark import (
     run_search_benchmark,
 )
 from .benchmark_datasets import export_benchmark_datasets
+from .database_metrics import collect_database_metrics
 from .db import connect
 from .keys import (
     DEFAULT_KEYS_PATH,
@@ -102,6 +103,34 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
 
+    metrics_parser = commands.add_parser(
+        "database-metrics",
+        help="Zbierz czasy ładowania, rozmiary i plany SQL",
+    )
+    metrics_parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path("data/generated/benchmark_v1/manifest.json"),
+        help="Ścieżka do manifestu scenariuszy",
+    )
+    metrics_parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("results/raw/database_metrics_v1.json"),
+        help="Nowy plik JSON na metryki",
+    )
+    metrics_parser.add_argument(
+        "--keys",
+        type=Path,
+        default=DEFAULT_KEYS_PATH,
+        help="Plik z kluczami",
+    )
+    metrics_parser.add_argument(
+        "--scenario",
+        action="append",
+        help="Nazwa scenariusza; opcję można podać wielokrotnie",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "generate-datasets":
@@ -176,6 +205,33 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
         print(f"Zapisano wyniki benchmarku: {result_path}")
+        return 0
+
+    if args.command == "database-metrics":
+        try:
+            keys = load_keys(args.keys)
+            with connect() as connection:
+                connection.autocommit = True
+                result_path = collect_database_metrics(
+                    connection=connection,
+                    keys=keys,
+                    manifest_path=args.manifest,
+                    output_path=args.output,
+                    selected_scenarios=(
+                        set(args.scenario) if args.scenario else None
+                    ),
+                )
+        except (
+            BenchmarkError,
+            KeyConfigurationError,
+            OSError,
+            ValueError,
+            psycopg.Error,
+        ) as error:
+            print(f"Zbieranie metryk nie powiodło się: {error}", file=sys.stderr)
+            return 1
+
+        print(f"Zapisano metryki bazy: {result_path}")
         return 0
 
     return 1

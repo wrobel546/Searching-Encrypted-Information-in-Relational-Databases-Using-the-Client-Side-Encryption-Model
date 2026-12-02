@@ -137,3 +137,43 @@ Podczas działania zapisuje plik `.partial.csv`. Po poprawnym
 zakończeniu zmienia go na docelowy plik CSV. Towarzyszący plik
 `.metadata.json` zawiera parametry serii, liczbę zapisanych
 wierszy i pole `completed`.
+
+## Metryki bazy danych
+
+Po wygenerowaniu scenariuszy uruchom osobny pomiar ładowania, rozmiarów
+i planów zapytań:
+
+```powershell
+python -m cse_benchmark database-metrics
+```
+
+Na początek można wybrać jeden scenariusz i własną ścieżkę wyniku:
+
+```powershell
+python -m cse_benchmark database-metrics --scenario uniform_1000_seed42 --output results/raw/database_metrics_1k.json
+```
+
+Polecenie weryfikuje sumy SHA-256 zbiorów z manifestu, tworzy dla
+każdego scenariusza osobny tymczasowy schemat PostgreSQL i usuwa go po
+pomiarze. Wynik zapisuje jako JSON. Istniejący plik wynikowy nie jest
+nadpisywany; dla kolejnego uruchomienia podaj inną ścieżkę `--output`.
+
+W polu `loading_ns` jest czas pierwszego załadowania każdej strategii:
+przygotowanie wartości po stronie klienta (w tym szyfrowanie i tokeny),
+przesłanie danych oraz zapis w bazie. Tworzenie tabel i indeksów oraz
+`ANALYZE` odbywają się poza tym pomiarem. Strategie ładowane są w
+kolejności A, B, C. Czasy są w nanosekundach.
+
+W polu `storage` rozmiary są w bajtach: `table_bytes` obejmuje tabelę
+i jej dane TOAST, `indexes_bytes` wszystkie indeksy tabeli (także klucz
+główny), a `total_bytes` sumę podawaną przez PostgreSQL.
+`search_index_bytes` podaje osobno rozmiar indeksu nazwiska lub tokenu
+dla strategii A i C. Strategia B nie ma takiego indeksu.
+
+W polu `query_plans` są wyniki `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
+Strategie A i C mają osobny plan dla każdego wspólnego zapytania.
+Strategia B ma jeden plan `all_rows`, ponieważ SQL pobiera wszystkie
+wiersze, a porównanie nazwisk zachodzi dopiero w Pythonie. `EXPLAIN
+ANALYZE` rzeczywiście wykonuje SQL, ale jego czasy dotyczą pracy
+PostgreSQL; nie obejmują odszyfrowywania, transferu i budowania wyniku
+po stronie klienta. Pełny czas wyszukiwania pozostaje w benchmarku CSV.
